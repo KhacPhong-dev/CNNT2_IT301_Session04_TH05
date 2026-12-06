@@ -31,27 +31,21 @@ def net_rec(txs, i=0):
     """Số dư của txs[i:]. Đệ quy theo chỉ số i (không cắt list), không vòng lặp."""
     if i >= len(txs):
         return 0
-    tx = txs[i]
-    delta = tx[2] if tx[1] == "NAP" else -tx[2]
-    return delta + net_rec(txs, i + 1)
+    d = txs[i][2] if txs[i][1] == "NAP" else -txs[i][2]
+    return d + net_rec(txs, i + 1)
 
 
 def net_loop(txs):
     """Số dư, viết bằng vòng lặp."""
-    total = 0
-    for tx in txs:
-        if tx[1] == "NAP":
-            total += tx[2]
-        else:
-            total -= tx[2]
-    return total
+    s = 0
+    for _, k, a in txs:
+        s += a if k == "NAP" else -a
+    return s
 
 
 def balance(txs):
     """Trả về bộ (số dư, "đệ quy" hoặc "vòng lặp"): dùng net_rec khi len(txs) <= RECURSION_SAFE, ngược lại dùng net_loop."""
-    if len(txs) <= RECURSION_SAFE:
-        return net_rec(txs), "đệ quy"
-    return net_loop(txs), "vòng lặp"
+    return (net_rec(txs), "đệ quy") if len(txs) <= RECURSION_SAFE else (net_loop(txs), "vòng lặp")
 
 
 def largest_spend(txs, i=0):
@@ -60,29 +54,25 @@ def largest_spend(txs, i=0):
     if i >= len(txs):
         return None
     rest = largest_spend(txs, i + 1)
-    tx = txs[i]
-    if tx[1] != "CHI":
+    if txs[i][1] != "CHI":
         return rest
-    if rest is None or tx[2] >= rest[2]:
-        return tx
-    return rest
+    return txs[i] if rest is None or txs[i][2] >= rest[2] else rest
 
 
 def add_tx(txs, kind_text, amount_text):
     """Ghi giao dịch vào cuối lịch sử, mã "ZP" + số thứ tự 3 chữ số; trả về giao dịch. Lỗi (lịch sử giữ nguyên):
     "Loại phải là NAP hoặc CHI", "Số tiền phải là số nguyên dương", "Số dư không đủ: còn <tiền>"."""
-    kind = kind_text.strip().upper()
-    if kind != "NAP" and kind != "CHI":
+    k = kind_text.strip().upper()
+    if k not in ("NAP", "CHI"):
         raise ValueError("Loại phải là NAP hoặc CHI")
-    text = amount_text.strip()
-    if not text.isdigit() or int(text) == 0:
+    s = amount_text.strip()
+    if not s.isdigit() or int(s) == 0:
         raise ValueError("Số tiền phải là số nguyên dương")
-    amount = int(text)
-    if kind == "CHI":
-        cur, _ = balance(txs)
-        if amount > cur:
-            raise ValueError(f"Số dư không đủ: còn {money(cur)}")
-    tx = [f"ZP{len(txs) + 1:03d}", kind, amount]
+    amt = int(s)
+    cur, _ = balance(txs)
+    if k == "CHI" and amt > cur:
+        raise ValueError(f"Số dư không đủ: còn {money(cur)}")
+    tx = [f"ZP{len(txs) + 1:03d}", k, amt]
     txs.append(tx)
     return tx
 
@@ -92,18 +82,17 @@ def benchmark(sizes, number=20):
     Trả về list bộ (n, ms đệ quy, ms vòng lặp)."""
     rows = []
     for n in sizes:
-        data = make_big_txs(n)
-        rec_ms = timeit.timeit(lambda: net_rec(data), number=number) * 1000 / number
-        loop_ms = timeit.timeit(lambda: net_loop(data), number=number) * 1000 / number
-        rows.append((n, rec_ms, loop_ms))
+        d = make_big_txs(n)
+        r = timeit.timeit(lambda: net_rec(d), number=number) * 1000 / number
+        l = timeit.timeit(lambda: net_loop(d), number=number) * 1000 / number
+        rows.append((n, r, l))
     return rows
 
 
 def recursion_fails(n):
     """True nếu net_rec trên make_big_txs(n) gặp RecursionError, False nếu chạy được."""
-    data = make_big_txs(n)
     try:
-        net_rec(data)
+        net_rec(make_big_txs(n))
         return False
     except RecursionError:
         return True

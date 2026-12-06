@@ -21,19 +21,15 @@ def summary(txs):
     print(f"Số dư: {money(cur)} (tính bằng {mode}, {len(txs)} giao dịch)")
     if len(txs) <= RECURSION_SAFE:
         top = largest_spend(txs)
-        if top is None:
-            print("Chưa có khoản chi nào.")
-        else:
-            print(f"Khoản chi lớn nhất: {top[0]} {money(top[2])}")
+        print("Chưa có khoản chi nào." if top is None else f"Khoản chi lớn nhất: {top[0]} {money(top[2])}")
 
 
 def benchmark_menu():
     """Chức năng 4: bảng thời gian với n = 200, 400, 800 và kết quả thử đệ quy với 5.000 giao dịch."""
     print("n | đệ quy (ms) | vòng lặp (ms)")
-    for n, rec_ms, loop_ms in benchmark(SIZES):
-        print(f"{n} | {rec_ms:.3f} | {loop_ms:.3f}")
-    status = "gặp RecursionError" if recursion_fails(5000) else "chạy được"
-    print(f"Đệ quy với 5000 giao dịch: {status}")
+    for n, r, l in benchmark(SIZES):
+        print(f"{n} | {r:.3f} | {l:.3f}")
+    print(f"Đệ quy với 5000 giao dịch: {'gặp RecursionError' if recursion_fails(5000) else 'chạy được'}")
 
 
 def main():
@@ -41,24 +37,22 @@ def main():
     txs = make_txs()
     while True:
         show_menu()
-        choice = input("Chọn chức năng (1-5): ").strip()
-        if choice == "1":
+        c = input("Chọn chức năng (1-5): ").strip()
+        if c == "1":
             summary(txs)
-        elif choice == "2":
-            kind = input("Loại (NAP/CHI): ")
-            amount = input("Số tiền (đồng): ")
+        elif c == "2":
+            k, s = input("Loại (NAP/CHI): "), input("Số tiền (đồng): ")
             try:
-                tx = add_tx(txs, kind, amount)
-                cur, _ = balance(txs)
-                print(f"Đã ghi {tx[0]}. Số dư: {money(cur)}")
+                tx = add_tx(txs, k, s)
+                print(f"Đã ghi {tx[0]}. Số dư: {money(balance(txs)[0])}")
             except ValueError as e:
                 print(f"Lỗi: {e}")
-        elif choice == "3":
+        elif c == "3":
             txs = make_txs() + make_big_txs(20000)
             print(f"Đã nạp lịch sử {len(txs)} giao dịch.")
-        elif choice == "4":
+        elif c == "4":
             benchmark_menu()
-        elif choice == "5":
+        elif c == "5":
             print("Đã đăng xuất ví. Tạm biệt!")
             break
         else:
